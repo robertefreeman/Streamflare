@@ -1,3 +1,5 @@
+[![MSeeP.ai Security Assessment Badge](https://mseep.net/pr/robertefreeman-streamflare-badge.png)](https://mseep.ai/app/robertefreeman-streamflare)
+
 # 🚀 MCP Streamable HTTP Server Template
 
 ✨ A reusable template for building **streamable HTTP transport MCP servers** that can be quickly deployed to **Cloudflare Workers free tier**. This template provides a complete foundation for creating Model Context Protocol (MCP) servers with real-time streaming capabilities and dual deployment support.
