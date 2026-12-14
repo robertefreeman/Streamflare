@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "streamflare",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-14",
+  "compatibility_flags": ["nodejs_compat"],
+  "upload_source_maps": true,
+  "observability": { "enabled": true },
+  "vars": {
+    "MCP_SERVER_NAME": "streamflare",
+    "MCP_SERVER_VERSION": "2.0.0",
+    "WEATHER_API_BASE_URL": "https://api.weather.gov",
+    "USER_AGENT": "streamflare/2.0 (https://github.com/therobrary/streamflare)"
+  }
+}
