@@ -13,8 +13,10 @@ A stateless [MCP](https://modelcontextprotocol.io) server template for Cloudflar
 - **Origin and Host validation** from the handler, with optional allowlists.
 - **Cache hints**: `server/discover` and `tools/list` carry `ttlMs` / `cacheScope`, and tools list in a fixed order.
 - **Edge caching** of NWS responses (Cache API, custom domains only; see Limits).
-- **Tests**: 66 tests (Vitest in the Workers runtime), including the official MCP client talking to the Worker.
-- Legacy 2025-era `initialize` requests are still answered (only `initialize` is tested).
+- **Tests**: 73 tests (Vitest in the Workers runtime), including the official MCP client talking to the Worker.
+- **Optional per-IP rate limit** via a Workers rate-limiting binding (coarse; see Limits).
+- Legacy 2025-era clients are still answered: `initialize`, `tools/list` and `tools/call` were checked on a deployed Worker (the test suite only covers `initialize`). The old GET/DELETE session endpoints return 405.
+- Checked against a deployed Worker with MCP Inspector 2.19.0 (`tools/list`, `tools/call`, tool error).
 
 ## Quick start
 
@@ -59,6 +61,7 @@ Review `npx wrangler deploy --dry-run` first. `wrangler.jsonc` sets `name`, `com
 | `ALLOWED_ORIGIN_HOSTNAMES` | var | Comma-separated browser Origin allowlist. Requests with no Origin are allowed. |
 | `CORS_ORIGIN` | var | Single concrete origin for CORS responses. |
 | `MCP_SERVER_NAME`, `MCP_SERVER_VERSION` | var | Reported in `server/discover`. |
+| `RATE_LIMITER` | binding | Optional per-IP throttle, 120 requests/60 s per location. Edit or remove the `ratelimits` block in `wrangler.jsonc`. |
 | `WEATHER_API_BASE_URL`, `USER_AGENT` | var | NWS client settings. NWS asks for an identifying User-Agent. |
 
 After changing `wrangler.jsonc` or `.dev.vars.example`, run `npm run types` (types come from `.dev.vars.example`, so every secret the Worker reads must be listed there). CI fails if `worker-configuration.d.ts` is stale.
@@ -66,7 +69,7 @@ After changing `wrangler.jsonc` or `.dev.vars.example`, run `npm run types` (typ
 ## Layout
 
 ```
-src/worker.ts        object default export: routing, auth gate, createMcpHandler
+src/worker.ts        object default export: routing, rate limit, auth gate, createMcpHandler
 src/server.ts        createServer(env, ctx): per-request McpServer factory, cache hints
 src/tools/index.ts   tool registry (fixed order = deterministic tools/list)
 src/tools/weather.ts example tools: zod schemas at module scope, isError on failure
@@ -99,10 +102,11 @@ Tool order in the array is the order clients see. Append new tools rather than r
 ## Limits and notes
 
 - **Cache API is a no-op on `workers.dev`.** NWS caching only takes effect on a custom domain. Locally it works, so local timings flatter production.
-- **No rate limiting.** Use a Cloudflare rate-limiting rule or binding if the endpoint is exposed.
-- **Single shared key.** Bearer auth has no per-client identity or rotation. Rotate with `wrangler secret put`. OAuth is not implemented.
+- **Workers Free plan: probably over the CPU limit.** Free allows 10 ms CPU per request. Measured on a deployed Worker (Workers Paid account), `/mcp` requests used p50 ~14 ms, p95 ~35 ms, max 49 ms of CPU, and about a third of requests exceeded 10 ms. Most of that is the MCP SDK and handler, not the tools (an empty `McpServer` through the handler measured p50 ~9 ms). Cloudflare says isolates get some leeway before termination, and enforcement on the Free plan was **not** tested, so treat Free-plan fit as unproven and expect Workers Paid. Waiting on `fetch()` does not count as CPU.
+- **Rate limiting is a coarse abuse throttle, not a strict limit.** The optional `RATE_LIMITER` binding allows 120 requests per minute per client IP per Cloudflare location. Cloudflare documents the counts as approximate. In a live test with the limit set to 10, sequential requests were not limited at all and a 100-request parallel burst passed in full; limiting only appeared on later bursts. It fires before auth, so it also slows key guessing, but do not rely on it for quotas. The `namespace_id` must be unique in your account; change it if it clashes. If the binding is removed, the check is skipped; if the limiter errors, requests are allowed (fail open).
+- **Single shared key.** Bearer auth has no per-client identity. Rotate with `wrangler secret put`. OAuth is not implemented. MCP Inspector's CLI treats the 401 as an OAuth challenge and exits asking for interactive auth when given a wrong key; with the right key in a `headers` config it works.
 - **Dependency pin.** `@modelcontextprotocol/server` is pinned to the exact version `agents` requires (2.4.0). Bump both together.
-- **Not yet verified:** deployed latency, free-tier CPU limits, and the deploy button.
+- **Not yet verified:** the Deploy to Cloudflare button end to end (needs a browser and GitHub sign-in), whether the button accepts the `ratelimits` binding, and cold-start cost (4 samples showed first requests no slower than warm ones, which is inconclusive).
 
 ## License
 

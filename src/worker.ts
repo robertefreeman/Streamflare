@@ -28,6 +28,22 @@ export default {
 
     // CORS preflight carries no credentials; the handler answers it.
     if (request.method !== "OPTIONS") {
+      // Per-IP throttle before auth, so it also slows key guessing. Optional: skipped if the
+      // RATE_LIMITER binding is removed, and it fails open if the limiter itself errors.
+      if (env.RATE_LIMITER) {
+        try {
+          const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+          const { success } = await env.RATE_LIMITER.limit({ key: ip });
+          if (!success) {
+            return Response.json(
+              { error: "rate_limited" },
+              { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } },
+            );
+          }
+        } catch (error) {
+          console.error("rate limiter error:", error instanceof Error ? error.message : "unknown");
+        }
+      }
       const auth = await authenticate(request, env);
       if (!auth.ok) return auth.response;
     }

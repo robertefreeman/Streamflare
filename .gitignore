@@ -39,3 +39,6 @@ Thumbs.db
 # Cloudflare / build
 dist/
 .wrangler/
+
+# Local agent planning notes
+.hermes/

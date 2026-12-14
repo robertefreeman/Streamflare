@@ -6,6 +6,11 @@
   "compatibility_flags": ["nodejs_compat"],
   "upload_source_maps": true,
   "observability": { "enabled": true },
+  // Per-IP request throttle (see src/worker.ts). limit is per Cloudflare location per period (10 or 60 s)
+  // and approximate. namespace_id must be unique within YOUR account: change it if 7314201 is taken.
+  "ratelimits": [
+    { "name": "RATE_LIMITER", "namespace_id": "7314201", "simple": { "limit": 120, "period": 60 } }
+  ],
   "vars": {
     "MCP_SERVER_NAME": "streamflare",
     "MCP_SERVER_VERSION": "2.0.0",
