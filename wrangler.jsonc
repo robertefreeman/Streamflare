@@ -10,6 +10,12 @@
     "MCP_SERVER_NAME": "streamflare",
     "MCP_SERVER_VERSION": "2.0.0",
     "WEATHER_API_BASE_URL": "https://api.weather.gov",
-    "USER_AGENT": "streamflare/2.0 (https://github.com/therobrary/streamflare)"
+    "USER_AGENT": "streamflare/2.0 (https://github.com/robertefreeman/Streamflare)",
+    // "bearer" (default, fail-closed) or "none" (local dev only, via .dev.vars).
+    "MCP_AUTH": "bearer",
+    // Optional comma-separated lists; empty uses the handler defaults (localhost, workers.dev).
+    "ALLOWED_HOSTNAMES": "",
+    "ALLOWED_ORIGIN_HOSTNAMES": "",
+    "CORS_ORIGIN": ""
   }
 }
