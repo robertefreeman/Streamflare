@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   nwsConfig,
   nwsGet,
+  TTL,
   type AlertsResponse,
   type ForecastResponse,
   type PointsResponse,
@@ -24,8 +25,8 @@ const forecastInput = z.object({
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 const fail = (t: string) => ({ isError: true as const, content: [{ type: "text" as const, text: t }] });
 
-export function registerWeatherTools(server: McpServer, env: Env): void {
-  const cfg = nwsConfig(env);
+export function registerWeatherTools(server: McpServer, env: Env, ctx?: ExecutionContext): void {
+  const cfg = nwsConfig(env, ctx);
 
   server.registerTool(
     "get-alerts",
@@ -38,7 +39,7 @@ export function registerWeatherTools(server: McpServer, env: Env): void {
     async ({ state }) => {
       const code = state.toUpperCase();
       try {
-        const data = await nwsGet<AlertsResponse>(cfg, `/alerts?area=${encodeURIComponent(code)}`);
+        const data = await nwsGet<AlertsResponse>(cfg, `/alerts?area=${encodeURIComponent(code)}`, TTL.alerts);
         if (!data.features?.length) return text(`No active alerts for ${code}`);
         const body = data.features
           .map(({ properties: p }) =>
@@ -72,12 +73,13 @@ export function registerWeatherTools(server: McpServer, env: Env): void {
         const points = await nwsGet<PointsResponse>(
           cfg,
           `/points/${latitude.toFixed(4)},${longitude.toFixed(4)}`,
+          TTL.points,
         );
         const forecastUrl = points.properties?.forecast;
         if (!forecastUrl) {
           return fail("No forecast available. NWS only supports US locations.");
         }
-        const forecast = await nwsGet<ForecastResponse>(cfg, forecastUrl);
+        const forecast = await nwsGet<ForecastResponse>(cfg, forecastUrl, TTL.forecast);
         const periods = forecast.properties?.periods ?? [];
         if (!periods.length) return text("No forecast periods available");
         const body = periods

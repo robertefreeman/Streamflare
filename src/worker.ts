@@ -32,7 +32,7 @@ export default {
       if (!auth.ok) return auth.response;
     }
 
-    const handler = createMcpHandler(() => createServer(env), {
+    const handler = createMcpHandler(() => createServer(env, ctx), {
       route: "/mcp",
       allowedHostnames: list(env.ALLOWED_HOSTNAMES),
       allowedOriginHostnames: list(env.ALLOWED_ORIGIN_HOSTNAMES),
