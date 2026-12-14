@@ -3,6 +3,13 @@
   "version": "2.0.0",
   "description": "Stateless MCP server template for Cloudflare Workers (MCP spec 2026-07-28)",
   "private": true,
+  "cloudflare": {
+    "bindings": {
+      "MCP_API_KEY": {
+        "description": "**Required.** The bearer token MCP clients must send (`Authorization: Bearer <token>`). Use at least 16 random characters, e.g. `openssl rand -base64 32`. Placeholders and short values are rejected and `/mcp` will return HTTP 500."
+      }
+    }
+  },
   "type": "module",
   "license": "ISC",
   "engines": {

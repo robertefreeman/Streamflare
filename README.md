@@ -4,7 +4,7 @@ A stateless [MCP](https://modelcontextprotocol.io) server template for Cloudflar
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/robertefreeman/Streamflare)
 
-> The deploy button is untested. After deploying by any route, set the `MCP_API_KEY` secret (below), or `/mcp` returns 500 by design.
+> **Deploy button status.** Per the Cloudflare docs, a Wrangler repo's `.dev.vars.example` is read during setup to prompt for secrets, and the description for `MCP_API_KEY` comes from `package.json` (`cloudflare.bindings`). Not yet confirmed by a real button deploy. If the prompt is skipped, set the secret afterwards (below); until then `/mcp` returns 500 by design. Keys under 16 characters and common placeholders are rejected the same way.
 
 ## What you get
 
@@ -13,7 +13,7 @@ A stateless [MCP](https://modelcontextprotocol.io) server template for Cloudflar
 - **Origin and Host validation** from the handler, with optional allowlists.
 - **Cache hints**: `server/discover` and `tools/list` carry `ttlMs` / `cacheScope`, and tools list in a fixed order.
 - **Edge caching** of NWS responses (Cache API, custom domains only; see Limits).
-- **Tests**: 57 tests (Vitest in the Workers runtime), including the official MCP client talking to the Worker.
+- **Tests**: 66 tests (Vitest in the Workers runtime), including the official MCP client talking to the Worker.
 - Legacy 2025-era `initialize` requests are still answered (only `initialize` is tested).
 
 ## Quick start
@@ -53,7 +53,7 @@ Review `npx wrangler deploy --dry-run` first. `wrangler.jsonc` sets `name`, `com
 
 | Name | Kind | Purpose |
 |---|---|---|
-| `MCP_API_KEY` | secret | Bearer token clients must send. Required unless `MCP_AUTH=none`. |
+| `MCP_API_KEY` | secret | Bearer token clients must send. At least 16 characters; placeholders such as `replace-me` are rejected. Required unless `MCP_AUTH=none`. |
 | `MCP_AUTH` | var | `bearer` (default). Exactly `none` disables auth: local dev only, set it in `.dev.vars`, never in `wrangler.jsonc`. |
 | `ALLOWED_HOSTNAMES` | var | Comma-separated Host allowlist. Empty uses handler defaults (localhost, workers.dev). Set it on custom domains. |
 | `ALLOWED_ORIGIN_HOSTNAMES` | var | Comma-separated browser Origin allowlist. Requests with no Origin are allowed. |

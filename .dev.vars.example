@@ -6,8 +6,9 @@
 # so every secret the Worker reads must be listed here.
 
 # Bearer token clients must send as "Authorization: Bearer <token>".
-# Generate one with: openssl rand -base64 32
-MCP_API_KEY=replace-me
+# REQUIRED: at least 16 characters. Generate one with: openssl rand -base64 32
+# Left blank on purpose: the Worker rejects every /mcp request (HTTP 500) until this is set.
+MCP_API_KEY=
 
 # Auth is required unless this is exactly "none" (local development only).
 # MCP_AUTH=none

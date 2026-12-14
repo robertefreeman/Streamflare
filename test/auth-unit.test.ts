@@ -4,6 +4,7 @@ import { authenticate } from "../src/auth";
 const req = (auth?: string) =>
   new Request("https://x.example/mcp", { method: "POST", headers: auth ? { Authorization: auth } : {} });
 const env = (over: Record<string, string | undefined>) => over as unknown as Env;
+const GOOD_KEY = "unit-test-key-0123456789";
 
 describe("authenticate() fail-closed behaviour", () => {
   it("returns 500 (never opens) when auth is required but MCP_API_KEY is unset", async () => {
@@ -18,15 +19,30 @@ describe("authenticate() fail-closed behaviour", () => {
   });
 
   it("treats an unset MCP_AUTH as required", async () => {
-    const r = await authenticate(req(), env({ MCP_API_KEY: "k" }));
+    const r = await authenticate(req(), env({ MCP_API_KEY: GOOD_KEY }));
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.response.status).toBe(401);
+  });
+
+  it.each(["", "k", "secret", "replace-me", "REPLACE-ME", "changeme", "my-secret", "123456789012345"])(
+    "rejects unusable MCP_API_KEY %j with 500, even if the client sends that exact value",
+    async (key) => {
+      const r = await authenticate(req(`Bearer ${key}`), env({ MCP_AUTH: "bearer", MCP_API_KEY: key }));
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.response.status).toBe(500);
+    },
+  );
+
+  it("accepts a key of exactly the minimum length (16)", async () => {
+    const key = "a".repeat(16);
+    const r = await authenticate(req(`Bearer ${key}`), env({ MCP_AUTH: "bearer", MCP_API_KEY: key }));
+    expect(r.ok).toBe(true);
   });
 
   it.each(["None", "NONE", "false", "off", "0", "true", " none", "none "])(
     "does not open for MCP_AUTH=%j (only exact \"none\")",
     async (value) => {
-      const r = await authenticate(req(), env({ MCP_AUTH: value, MCP_API_KEY: "k" }));
+      const r = await authenticate(req(), env({ MCP_AUTH: value, MCP_API_KEY: GOOD_KEY }));
       expect(r.ok).toBe(false);
     },
   );
@@ -37,9 +53,9 @@ describe("authenticate() fail-closed behaviour", () => {
   });
 
   it("accepts the right key and flags a wrong one as invalid_token", async () => {
-    const ok = await authenticate(req("Bearer secret"), env({ MCP_AUTH: "bearer", MCP_API_KEY: "secret" }));
+    const ok = await authenticate(req(`Bearer ${GOOD_KEY}`), env({ MCP_AUTH: "bearer", MCP_API_KEY: GOOD_KEY }));
     expect(ok.ok).toBe(true);
-    const bad = await authenticate(req("Bearer nope"), env({ MCP_AUTH: "bearer", MCP_API_KEY: "secret" }));
+    const bad = await authenticate(req("Bearer nope"), env({ MCP_AUTH: "bearer", MCP_API_KEY: GOOD_KEY }));
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.response.headers.get("WWW-Authenticate")).toContain("invalid_token");
   });

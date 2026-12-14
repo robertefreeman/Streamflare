@@ -7,6 +7,14 @@
 
 const encoder = new TextEncoder();
 
+/** Keys shorter than this, or equal to a known placeholder, are treated as unconfigured. */
+const MIN_KEY_LENGTH = 16;
+const PLACEHOLDER_KEYS = new Set(["replace-me", "changeme", "change-me", "your_secure_api_key_here", "my-secret"]);
+
+function isUsableKey(key: string | undefined): key is string {
+  return !!key && key.length >= MIN_KEY_LENGTH && !PLACEHOLDER_KEYS.has(key.toLowerCase());
+}
+
 async function digest(value: string): Promise<ArrayBuffer> {
   return crypto.subtle.digest("SHA-256", encoder.encode(value));
 }
@@ -35,9 +43,9 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
 export async function authenticate(request: Request, env: Env): Promise<AuthResult> {
   if (env.MCP_AUTH === "none") return { ok: true };
 
-  if (!env.MCP_API_KEY) {
-    // Misconfiguration must never open the endpoint. Do not echo details to the client.
-    console.error("auth: MCP_API_KEY is not set; rejecting request");
+  if (!isUsableKey(env.MCP_API_KEY)) {
+    // Misconfiguration must never open the endpoint. Do not echo details (or the key) to the client or logs.
+    console.error(`auth: MCP_API_KEY is missing, a placeholder, or shorter than ${MIN_KEY_LENGTH} characters; rejecting request`);
     return { ok: false, response: json(500, { error: "server_misconfigured" }) };
   }
 
