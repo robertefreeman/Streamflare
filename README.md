@@ -4,7 +4,7 @@ A stateless [MCP](https://modelcontextprotocol.io) server template for Cloudflar
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/robertefreeman/Streamflare)
 
-> **Deploy button status.** Per the Cloudflare docs, a Wrangler repo's `.dev.vars.example` is read during setup to prompt for secrets, and the description for `MCP_API_KEY` comes from `package.json` (`cloudflare.bindings`). Not yet confirmed by a real button deploy. If the prompt is skipped, set the secret afterwards (below); until then `/mcp` returns 500 by design. Keys under 16 characters and common placeholders are rejected the same way.
+> **After using the button, set the `MCP_API_KEY` secret yourself.** In a real button deploy the Worker came up healthy but **no `MCP_API_KEY` secret was stored**, so every `/mcp` request returns HTTP 500 (`server_misconfigured`) until you add one. This is deliberate: the Worker fails closed instead of running without auth. Do not rely on the setup page to collect the key. See [Set the API key](#set-the-api-key).
 
 ## What you get
 
@@ -44,12 +44,28 @@ Or use a real client (MCP Inspector, or `@modelcontextprotocol/client`) with the
 
 ## Deploy
 
+**With the button:** click it, pick a repo and Worker name, deploy, then [set the API key](#set-the-api-key).
+
+**From the command line:**
+
 ```bash
-npx wrangler secret put MCP_API_KEY   # required before first use
 npm run deploy
+npx wrangler secret put MCP_API_KEY   # then paste the key when prompted
 ```
 
 Review `npx wrangler deploy --dry-run` first. `wrangler.jsonc` sets `name`, `compatibility_date` and vars; rename the Worker for your project.
+
+### Set the API key
+
+Until `MCP_API_KEY` is set, `/mcp` returns 500 and `/` (the health route) still returns 200. That 500 means "no usable key", not a crash.
+
+1. Generate a key: `openssl rand -base64 32`. It must be at least 16 characters; shorter keys and placeholders such as `replace-me` are rejected the same way as a missing key.
+2. Store it as a secret (never as a plain variable):
+   - CLI: `npx wrangler secret put MCP_API_KEY --name <your-worker-name>`
+   - Dashboard: Workers & Pages, your Worker, Settings, Variables and Secrets, add a **Secret** named `MCP_API_KEY`.
+3. Check it: `/mcp` with no `Authorization` header should now return 401, and with `Authorization: Bearer <key>` should return 200.
+
+Store the key in a password manager. Do not paste it into chat, issues or commits.
 
 ## Configuration
 
@@ -106,7 +122,8 @@ Tool order in the array is the order clients see. Append new tools rather than r
 - **Rate limiting is a coarse abuse throttle, not a strict limit.** The optional `RATE_LIMITER` binding allows 120 requests per minute per client IP per Cloudflare location. Cloudflare documents the counts as approximate. In a live test with the limit set to 10, sequential requests were not limited at all and a 100-request parallel burst passed in full; limiting only appeared on later bursts. It fires before auth, so it also slows key guessing, but do not rely on it for quotas. The `namespace_id` must be unique in your account; change it if it clashes. If the binding is removed, the check is skipped; if the limiter errors, requests are allowed (fail open).
 - **Single shared key.** Bearer auth has no per-client identity. Rotate with `wrangler secret put`. OAuth is not implemented. MCP Inspector's CLI treats the 401 as an OAuth challenge and exits asking for interactive auth when given a wrong key; with the right key in a `headers` config it works.
 - **Dependency pin.** `@modelcontextprotocol/server` is pinned to the exact version `agents` requires (2.4.0). Bump both together.
-- **Not yet verified:** the Deploy to Cloudflare button end to end (needs a browser and GitHub sign-in), whether the button accepts the `ratelimits` binding, and cold-start cost (4 samples showed first requests no slower than warm ones, which is inconclusive).
+- **Deploy button:** one real button deploy succeeded and served `/` (200), unknown paths (404) and `/mcp` fail-closed (500 with no secret). It stored no `MCP_API_KEY`. After setting the key, the authenticated paths and the `RATE_LIMITER` binding were not re-tested on that deployment, and it is unknown whether the setup page showed a key field.
+- **Not yet verified:** cold-start cost (4 samples showed first requests no slower than warm ones, which is inconclusive).
 
 ## License
 
